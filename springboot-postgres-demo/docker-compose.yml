@@ -1,0 +1,54 @@
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: pg-database
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - backend-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d productdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  springapp:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    container_name: spring-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "9090:8080"
+    env_file:
+      - .env
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/productdb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres123
+    networks:
+      - backend-net
+
+  adminer:
+    image: adminer
+    container_name: db-admin
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+    networks:
+      - backend-net
+
+volumes:
+  pg_data:
+
+networks:
+  backend-net:
+    driver: bridge
